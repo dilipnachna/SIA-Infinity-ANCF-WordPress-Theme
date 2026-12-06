@@ -256,6 +256,57 @@ add_action('template_redirect', static function (): void {
     }
 }, -1);
 
+// Optional short branding; leave existing title behavior unchanged on other sites.
+function sia_ancf_short_brand_name(): string {
+    return trim((string) get_theme_mod('sia_ancf_short_brand', ''));
+}
+
+add_action('customize_register', static function (WP_Customize_Manager $manager): void {
+    $manager->add_setting('sia_ancf_short_brand', [
+        'default'           => '',
+        'sanitize_callback' => 'sanitize_text_field',
+    ]);
+    $manager->add_control('sia_ancf_short_brand', [
+        'section'     => 'title_tagline',
+        'label'       => __('Short site name', 'sia-ancf-news'),
+        'description' => __('Optional. Shortens default document titles and footer branding. Leave empty to use the regular site identity.', 'sia-ancf-news'),
+        'type'        => 'text',
+    ]);
+});
+
+// Scope the title policy to the HTML title, preserving custom and social titles.
+function sia_ancf_short_document_title_parts(array $parts): array {
+    $brand = sia_ancf_short_brand_name();
+    if ($brand === '') {
+        return $parts;
+    }
+    $brand = esc_html($brand);
+    if (is_front_page()) {
+        $parts['title'] = $brand;
+        unset($parts['tagline'], $parts['site']);
+    } elseif (is_singular('post')) {
+        unset($parts['site']);
+    } elseif (is_page() || is_home() || is_category() || is_tag() || is_attachment()) {
+        $parts['site'] = $brand;
+    }
+    return $parts;
+}
+
+add_action('after_setup_theme', static function (): void {
+    if (has_action('wp_head', '_wp_render_title_tag') !== 1) {
+        return;
+    }
+    remove_action('wp_head', '_wp_render_title_tag', 1);
+    add_action('wp_head', static function (): void {
+        add_filter('document_title_parts', 'sia_ancf_short_document_title_parts', 90);
+        try {
+            _wp_render_title_tag();
+        } finally {
+            remove_filter('document_title_parts', 'sia_ancf_short_document_title_parts', 90);
+        }
+    }, 1);
+}, 50);
+
 add_filter('pre_get_document_title', static function ($title) {
     if (sia_ancf_native_seo_enabled() && get_query_var('sia_latest') !== '1' && is_singular()) {
         $post = get_queried_object();

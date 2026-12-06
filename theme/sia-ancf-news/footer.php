@@ -1,9 +1,13 @@
 </main>
+<?php
+$short_brand = sia_ancf_short_brand_name();
+$footer_brand = $short_brand !== '' ? $short_brand : get_bloginfo('name');
+?>
 <footer class="site-footer">
   <div class="sia-shell sia-footer-grid">
     <section>
-      <h2 class="sia-footer-title"><?php echo esc_html(get_bloginfo('name')); ?></h2>
-      <?php if (get_bloginfo('description')) : ?>
+      <h2 class="sia-footer-title"><?php echo esc_html($footer_brand); ?></h2>
+      <?php if ($short_brand === '' && get_bloginfo('description')) : ?>
         <p><?php echo esc_html(get_bloginfo('description')); ?></p>
       <?php endif; ?>
     </section>
@@ -30,13 +34,40 @@
       <?php else : ?>
         <ul class="sia-footer-links">
           <li><a href="<?php echo esc_url(home_url('/')); ?>"><?php esc_html_e('Home', 'sia-ancf-news'); ?></a></li>
+          <?php
+          $footer_pages = [
+              __('About', 'sia-ancf-news') => ['about-us', 'about'],
+              __('Contact', 'sia-ancf-news') => ['contact-us', 'contact'],
+              __('Editorial Policy', 'sia-ancf-news') => ['editorial-policy'],
+              __('Corrections Policy', 'sia-ancf-news') => ['correction-policy'],
+              __('AI Usage Policy', 'sia-ancf-news') => ['ai-usage-disclosure-policy'],
+              __('Privacy Policy', 'sia-ancf-news') => [(int) get_option('wp_page_for_privacy_policy'), 'privacy-policy'],
+          ];
+          $seen_pages = [];
+          foreach ($footer_pages as $label => $candidates) :
+              foreach ($candidates as $candidate) {
+                  $page = is_int($candidate) ? ($candidate > 0 ? get_post($candidate) : null) : get_page_by_path($candidate);
+                  if ($page instanceof WP_Post && $page->post_type === 'page'
+                      && $page->post_status === 'publish' && $page->post_password === '') {
+                      $url = get_permalink($page);
+                      if ($url && !isset($seen_pages[$page->ID])) {
+                          $seen_pages[$page->ID] = true;
+                          ?>
+                          <li><a href="<?php echo esc_url($url); ?>"><?php echo esc_html($label); ?></a></li>
+                          <?php
+                      }
+                      break;
+                  }
+              }
+          endforeach;
+          ?>
           <li><a href="<?php echo esc_url(get_feed_link()); ?>"><?php esc_html_e('RSS Feed', 'sia-ancf-news'); ?></a></li>
         </ul>
       <?php endif; ?>
     </section>
   </div>
   <div class="sia-shell sia-footer-bottom">
-    <span>&copy; <?php echo esc_html(wp_date('Y')); ?> <?php echo esc_html(get_bloginfo('name')); ?></span>
+    <span>&copy; <?php echo esc_html(wp_date('Y')); ?> <?php echo esc_html($footer_brand); ?></span>
     <span><?php esc_html_e('Independent publishing powered by SIA Infinity ANCF.', 'sia-ancf-news'); ?></span>
   </div>
 </footer>
