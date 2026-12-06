@@ -111,18 +111,23 @@ function sia_ancf_author_monogram(string $name): string {
     return $mark !== '' ? (function_exists('mb_strtoupper') ? mb_strtoupper($mark, 'UTF-8') : strtoupper($mark)) : '?';
 }
 
-function sia_ancf_single_author_box(int $post_id): void {
-    $user = get_userdata((int) get_post_field('post_author', $post_id));
-    if (!$user instanceof WP_User) { return; }
-    $name = $user->display_name;
-    $avatar = get_option('show_avatars') ? get_avatar($user->ID, 56, '', '', ['loading' => 'lazy', 'decoding' => 'async']) : false;
-    echo '<aside class="author-box" aria-label="' . esc_attr__('About the author', 'sia-ancf-news') . '"><div class="author-box__avatar" aria-hidden="true">';
+function sia_ancf_author_avatar(WP_User $user, int $size = 56): void {
+    $avatar = get_option('show_avatars') ? get_avatar($user->ID, $size, '', '', ['loading' => 'lazy', 'decoding' => 'async']) : false;
+    echo '<div class="author-box__avatar" aria-hidden="true">';
     if (is_string($avatar) && $avatar !== '') {
         echo wp_kses_post($avatar);
     } else {
-        echo esc_html(sia_ancf_author_monogram($name));
+        echo esc_html(sia_ancf_author_monogram($user->display_name));
     }
-    echo '</div><div class="author-box__details"><strong class="author-box__name">' . esc_html($name) . '</strong>';
+    echo '</div>';
+}
+
+function sia_ancf_single_author_box(int $post_id): void {
+    $user = get_userdata((int) get_post_field('post_author', $post_id));
+    if (!$user instanceof WP_User) { return; }
+    echo '<aside class="author-box" aria-label="' . esc_attr__('About the author', 'sia-ancf-news') . '">';
+    sia_ancf_author_avatar($user);
+    echo '<div class="author-box__details"><strong class="author-box__name">' . esc_html($user->display_name) . '</strong>';
     $bio = trim((string) get_user_meta($user->ID, 'description', true));
     if ($bio !== '') { echo '<p>' . esc_html($bio) . '</p>'; }
     echo '<a href="' . esc_url(get_author_posts_url($user->ID)) . '">' . esc_html__('View all posts by this author', 'sia-ancf-news') . '</a></div></aside>';
