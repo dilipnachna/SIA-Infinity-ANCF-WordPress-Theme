@@ -518,7 +518,9 @@ button { cursor: pointer; }
   line-height: 1.08;
   letter-spacing: -.025em;
 }
-.archive-description { max-width: 760px; color: var(--sia-muted); }
+.archive-description { max-width: 68ch; margin-block-start: .6rem; color: var(--sia-muted); font-size: .95rem; line-height: 1.55; }
+.archive-description > :first-child { margin-block-start: 0; }
+.archive-description > :last-child { margin-block-end: 0; }
 .sia-archive-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 30px; }
 .navigation.pagination { margin-top: 36px; }
 .nav-links { display: flex; flex-wrap: wrap; gap: 7px; }

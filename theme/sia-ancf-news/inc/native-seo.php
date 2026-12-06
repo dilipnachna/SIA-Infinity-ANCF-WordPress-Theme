@@ -339,6 +339,7 @@ add_action('wp_head', static function (): void {
     $url = '';
     $description = '';
     $is_custom_description = false;
+    $archive_description = sia_ancf_archive_supported();
     $image = '';
     if ($latest) {
         $url = sia_ancf_news_posts_index_url();
@@ -364,6 +365,13 @@ add_action('wp_head', static function (): void {
                     $is_custom_description = true;
                 }
             }
+        }
+    } elseif (is_home()) {
+        $posts_page = sia_ancf_archive_posts_page();
+        if ($posts_page) {
+            $paged = (int) get_query_var('paged');
+            $url = $paged > 1 ? get_pagenum_link($paged) : get_permalink($posts_page);
+            echo '<link rel="canonical" href="' . esc_url($url) . '">' . "\n";
         }
     } elseif (is_singular() && $object instanceof WP_Post) {
         $url = get_permalink($object);
@@ -411,10 +419,12 @@ add_action('wp_head', static function (): void {
             $description = sprintf(__('News, articles and updates from %s.', 'sia-ancf-news'), $site_name);
         }
     }
-    if (!$is_custom_description) {
+    if ($archive_description) {
+        $description = sia_ancf_archive_meta_text();
+    } elseif (!$is_custom_description) {
         $description = wp_html_excerpt($description, 160, '…');
     }
-    if ($description !== '') {
+    if ($description !== '' && (!$archive_description || sia_ancf_archive_meta_description_enabled())) {
         echo '<meta name="description" content="' . esc_attr($description) . '">' . "\n";
     }
     if (!$url) {

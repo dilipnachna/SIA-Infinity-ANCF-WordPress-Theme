@@ -9,7 +9,7 @@
   <?php if (have_posts()) : ?>
     <div class="sia-archive-grid">
       <?php while (have_posts()) : the_post(); ?>
-        <?php sia_ancf_news_render_card(get_the_ID()); ?>
+        <?php sia_ancf_news_render_card(get_the_ID(), 'standard', sia_ancf_archive_supported()); ?>
       <?php endwhile; ?>
     </div>
     <?php the_posts_pagination(); ?>

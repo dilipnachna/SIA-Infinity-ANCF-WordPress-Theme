@@ -6,6 +6,7 @@ if (!defined('ABSPATH')) {
 
 require_once __DIR__ . '/inc/class-sia-publisher-intelligence.php';
 require_once __DIR__ . '/inc/native-seo.php';
+require_once __DIR__ . '/inc/native-archives.php';
 require_once __DIR__ . '/inc/native-seo-enhancements.php';
 require_once __DIR__ . '/inc/native-theme-settings.php';
 require_once __DIR__ . '/inc/native-category-sections.php';
@@ -284,7 +285,7 @@ function sia_ancf_news_thumbnail(int $post_id, string $size = 'sia-news-card', s
     echo '</a>';
 }
 
-function sia_ancf_news_render_card(int $post_id, string $variant = 'standard'): void {
+function sia_ancf_news_render_card(int $post_id, string $variant = 'standard', bool $archive = false): void {
     $category = sia_ancf_news_post_category($post_id);
     $permalink = get_permalink($post_id);
     $classes = 'sia-story-card sia-story-card--' . sanitize_html_class($variant);
@@ -296,8 +297,11 @@ function sia_ancf_news_render_card(int $post_id, string $variant = 'standard'): 
         echo '<a class="sia-eyebrow" href="' . esc_url(get_category_link($category)) . '">' . esc_html($category->name) . '</a>';
     }
     echo '<h3 class="sia-story-card__title"><a href="' . esc_url($permalink) . '">' . esc_html(get_the_title($post_id)) . '</a></h3>';
-    echo '<div class="sia-meta">' . wp_kses_post(sia_ancf_news_post_meta($post_id, false)) . '</div>';
-    if ($variant !== 'compact') {
+    $meta = $archive ? sia_ancf_archive_card_date($post_id) : sia_ancf_news_post_meta($post_id, false);
+    if ($meta !== '') {
+        echo '<div class="sia-meta">' . wp_kses_post($meta) . '</div>';
+    }
+    if ($variant !== 'compact' && (!$archive || sia_ancf_archive_card_show_excerpt($post_id))) {
         $excerpt = trim((string) get_the_excerpt($post_id));
         if ($excerpt !== '') {
             echo '<p class="sia-story-card__excerpt">' . esc_html(wp_trim_words($excerpt, 24)) . '</p>';
