@@ -1,5 +1,5 @@
 <?php
-/** Publisher logo, hierarchical breadcrumb schema, and taxonomy SEO editing. */
+/** Publisher logo and taxonomy SEO editing. */
 if (!defined('ABSPATH')) {
     exit;
 }
@@ -22,91 +22,6 @@ add_filter('sia_publisher_schema_organization', static function (array $organiza
     $organization['logo'] = $logo;
     return $organization;
 }, 10, 3);
-
-/** One site hierarchy for both taxonomy archives and individual posts. */
-function sia_ancf_native_breadcrumb_categories(WP_Term $term): array {
-    if ($term->taxonomy !== 'category') {
-        return [$term];
-    }
-    $ancestors = array_reverse(get_ancestors((int) $term->term_id, 'category', 'taxonomy'));
-    $chain = [];
-    foreach ($ancestors as $id) {
-        $parent = get_term((int) $id, 'category');
-        if ($parent instanceof WP_Term && !is_wp_error($parent)) {
-            $chain[] = $parent;
-        }
-    }
-    $chain[] = $term;
-    return $chain;
-}
-
-function sia_ancf_native_breadcrumb_schema($object, string $url): ?array {
-    $links = [['name' => __('Home', 'sia-ancf-news'), 'url' => home_url('/')]];
-    if ($object instanceof WP_Term && in_array($object->taxonomy, ['category', 'post_tag'], true)) {
-        $chain = sia_ancf_native_breadcrumb_categories($object);
-        foreach ($chain as $term) {
-            $term_url = get_term_link($term);
-            if (!is_wp_error($term_url)) {
-                $links[] = ['name' => $term->name, 'url' => $term_url];
-            }
-        }
-    } elseif ($object instanceof WP_Post && $object->post_type === 'post') {
-        $category = function_exists('sia_ancf_news_post_category')
-            ? sia_ancf_news_post_category((int) $object->ID) : null;
-        if ($category instanceof WP_Term) {
-            foreach (sia_ancf_native_breadcrumb_categories($category) as $term) {
-                $term_url = get_term_link($term);
-                if (!is_wp_error($term_url)) {
-                    $links[] = ['name' => $term->name, 'url' => $term_url];
-                }
-            }
-        }
-        $links[] = ['name' => get_the_title($object), 'url' => $url];
-    } elseif ($object instanceof WP_Post && $object->post_type === 'page') {
-        foreach (array_reverse(get_post_ancestors($object)) as $ancestor_id) {
-            $links[] = ['name' => get_the_title($ancestor_id), 'url' => get_permalink($ancestor_id)];
-        }
-        $links[] = ['name' => get_the_title($object), 'url' => $url];
-    } else {
-        return null;
-    }
-    if (count($links) < 2) {
-        return null;
-    }
-    $elements = [];
-    foreach ($links as $link) {
-        if (empty($link['url']) || empty($link['name'])) {
-            continue;
-        }
-        $elements[] = [
-            '@type' => 'ListItem',
-            'position' => count($elements) + 1,
-            'name' => html_entity_decode(wp_strip_all_tags((string) $link['name']), ENT_QUOTES | ENT_HTML5, 'UTF-8'),
-            'item' => esc_url_raw((string) $link['url']),
-        ];
-    }
-    return count($elements) >= 2
-        ? ['@type' => 'BreadcrumbList', '@id' => $url . '#breadcrumb', 'itemListElement' => $elements]
-        : null;
-}
-
-add_filter('sia_publisher_schema_graph', static function (array $graph, $object, string $url): array {
-    if (is_front_page() || !(bool) get_option('blog_public')) {
-        return $graph;
-    }
-    $breadcrumb = sia_ancf_native_breadcrumb_schema($object, $url);
-    if (!$breadcrumb) {
-        return $graph;
-    }
-    foreach ($graph as &$node) {
-        if (is_array($node) && ($node['@type'] ?? '') === 'WebPage') {
-            $node['breadcrumb'] = ['@id' => $breadcrumb['@id']];
-        }
-    }
-    unset($node);
-    $graph[] = $breadcrumb;
-    return $graph;
-}, 20, 3);
 
 /** Editable metadata for category and topic archives (no SEO plugin). */
 foreach (['category', 'post_tag'] as $taxonomy) {

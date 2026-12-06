@@ -1,5 +1,6 @@
 <?php get_header(); ?>
 <div class="sia-archive-shell">
+  <?php sia_ancf_breadcrumbs_render(); ?>
   <header class="archive-header">
     <h1><?php echo is_home() ? esc_html__('Latest News', 'sia-ancf-news') : esc_html(get_bloginfo('name')); ?></h1>
   </header>

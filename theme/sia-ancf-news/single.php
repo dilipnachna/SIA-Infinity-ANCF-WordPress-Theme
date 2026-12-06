@@ -40,6 +40,7 @@
   ?>
   <div class="sia-single-layout<?php echo $sidebar_ids ? '' : ' sia-single-layout--solo'; ?>">
     <article <?php post_class('sia-single-main'); ?>>
+      <?php sia_ancf_breadcrumbs_render(); ?>
       <header class="entry-header">
         <?php if ($category) : ?>
           <a class="sia-eyebrow" href="<?php echo esc_url(get_category_link($category)); ?>"><?php echo esc_html($category->name); ?></a>

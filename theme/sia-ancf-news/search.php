@@ -1,5 +1,6 @@
 <?php get_header(); ?>
 <div class="sia-archive-shell">
+  <?php sia_ancf_breadcrumbs_render(); ?>
   <header class="archive-header">
     <p class="sia-eyebrow"><?php esc_html_e('Search', 'sia-ancf-news'); ?></p>
     <h1><?php printf(esc_html__('Results for “%s”', 'sia-ancf-news'), esc_html(get_search_query())); ?></h1>

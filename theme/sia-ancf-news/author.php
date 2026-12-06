@@ -1,6 +1,7 @@
 <?php get_header(); ?>
 <?php $author = get_queried_object(); ?>
 <div class="sia-archive-shell">
+  <?php sia_ancf_breadcrumbs_render(); ?>
   <header class="archive-header">
     <p class="sia-eyebrow"><?php esc_html_e('Author', 'sia-ancf-news'); ?></p>
     <h1><?php echo esc_html($author->display_name ?? ''); ?></h1>

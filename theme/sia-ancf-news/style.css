@@ -248,6 +248,14 @@ button { cursor: pointer; }
 .sia-native-ad__label { display: block; font: 10px/1.2 sans-serif; color: #595959; }
 .sia-native-ad .adsbygoogle { display: block; width: 100%; }
 @media print { .sia-native-ad { display: none; } }
+/* Breadcrumb navigation */
+.site-breadcrumbs { margin-block: 0 1rem; color: var(--sia-muted); font-size: .82rem; }
+.site-breadcrumbs ol { display: flex; flex-wrap: wrap; gap: .2rem 0; list-style: none; margin: 0; padding: 0; }
+.site-breadcrumbs li { min-width: 0; overflow-wrap: anywhere; }
+.site-breadcrumbs a { color: var(--sia-link, var(--sia-ink)); text-decoration: underline; text-underline-offset: .16em; }
+.site-breadcrumbs__separator { margin-inline: .45rem; }
+.site-breadcrumbs [aria-current="page"] { color: var(--sia-ink); }
+
 /* Guide contents: styled native disclosure, no JavaScript or added stylesheet. */
 .site-toc { margin-block: 1.25rem; border: 1px solid var(--sia-line); border-radius: 8px; background: var(--sia-soft); }
 .site-toc summary { padding: .65rem .85rem; cursor: pointer; font-weight: 650; }
