@@ -1,103 +1,147 @@
 <?php
-/** Minimal TOC fallback for the site's existing TOC+ settings. */
+/** In-content guide navigation with native HTML disclosure. */
 if (!defined('ABSPATH')) {
     exit;
 }
 
 add_action('init', static function (): void {
-    if (!defined('TOC_VERSION') && !shortcode_exists('toc')) {
-        add_shortcode('toc', static function (): string { return '<!-- sia-native-toc -->'; });
+    if (!shortcode_exists('toc')) {
+        add_shortcode('toc', static function (): string { return ''; });
     }
-    if (!defined('TOC_VERSION') && !shortcode_exists('no_toc')) {
+    if (!shortcode_exists('no_toc')) {
         add_shortcode('no_toc', static function (): string { return '<!-- sia-native-no-toc -->'; });
     }
 }, 20);
 
+/** Build navigation from rendered H2s without reserializing the rest of the article. */
+function sia_ancf_guide_toc(string $content): string {
+    $opt_out = '<!-- sia-native-no-toc -->';
+    if (str_contains($content, $opt_out)) {
+        return str_replace($opt_out, '', $content);
+    }
+    if (!method_exists('WP_HTML_Tag_Processor', 'next_token') || stripos($content, '<h2') === false
+        || str_contains($content, 'data-sia-toc-insert=')
+        || preg_match('~<nav\b[^>]*\bclass=["\'][^"\']*\bsite-toc\b~i', $content)) {
+        return $content;
+    }
+
+    $scan = new WP_HTML_Tag_Processor($content);
+    $headings = [];
+    $reserved = [];
+    $active = null;
+    $template_depth = 0;
+    $ordinal = 0;
+    while ($scan->next_token()) {
+        $tag = $scan->get_tag();
+        if ($tag === 'TEMPLATE') {
+            $template_depth = max(0, $template_depth + ($scan->is_tag_closer() ? -1 : 1));
+            continue;
+        }
+        if ($tag === 'H2' && !$scan->is_tag_closer()) {
+            ++$ordinal;
+        }
+        if ($template_depth > 0) {
+            continue;
+        }
+        if ($tag && !$scan->is_tag_closer()) {
+            $id = $scan->get_attribute('id');
+            $name = $tag === 'A' ? $scan->get_attribute('name') : null;
+            foreach ([$id, $name] as $target) {
+                if (is_string($target) && $target !== '') {
+                    $reserved[$target] = true;
+                }
+            }
+            if ($tag === 'H2') {
+                $active = $ordinal;
+                $headings[$active] = ['id' => $id, 'text' => ''];
+            } elseif ($active !== null && $tag === 'BR') {
+                $headings[$active]['text'] .= ' ';
+            } elseif ($active !== null && $tag === 'IMG') {
+                $alt = $scan->get_attribute('alt');
+                if (is_string($alt)) {
+                    $headings[$active]['text'] .= ' ' . $alt . ' ';
+                }
+            }
+        } elseif ($tag === 'H2') {
+            $active = null;
+        } elseif ($active !== null && $scan->get_token_type() === '#text') {
+            $headings[$active]['text'] .= $scan->get_modifiable_text();
+        }
+    }
+    if (count($headings) < 4) {
+        return $content;
+    }
+
+    // A leading summary table is part of the introduction, even if it has an H2.
+    $placement = null;
+    foreach ($headings as $i => $heading) {
+        if (!in_array($heading['id'], ['at-a-glance', 'quick-hotel-comparison'], true)) {
+            $placement = $i;
+            break;
+        }
+    }
+    $placement = $placement ?? array_key_first($headings);
+
+    $new_ids = [];
+    $items = [];
+    $linked = [];
+    foreach ($headings as $i => $heading) {
+        $text = trim((string) preg_replace('/\s+/u', ' ', $heading['text']));
+        $id = $heading['id'];
+        if ($id === null) {
+            // Decode WordPress's percent-encoded non-Latin slug for the HTML id.
+            // Fragment links below encode it once, keeping the link standards-compliant.
+            $base = rawurldecode(sanitize_title(wp_strip_all_tags($text)));
+            $base = $base !== '' ? $base : 'section';
+            $id = $base;
+            for ($n = 2; isset($reserved[$id]); ++$n) {
+                $id = $base . '-' . $n;
+            }
+            $reserved[$id] = true;
+            $new_ids[$i] = $id;
+        }
+        // Never rewrite existing even malformed or duplicate IDs.
+        if (!is_string($id) || $id === '' || isset($linked[$id])) {
+            continue;
+        }
+        $linked[$id] = true;
+        $label = $text !== '' ? $text : __('Untitled section', 'sia-ancf-news');
+        $items[] = '<li><a href="#' . esc_attr(rawurlencode($id)) . '">' . esc_html($label) . '</a></li>';
+    }
+    if (!$items) {
+        return $content;
+    }
+
+    $nav = '<nav class="site-toc" aria-label="' . esc_attr__('Table of Contents', 'sia-ancf-news')
+        . '"><details><summary>' . esc_html__('In this guide', 'sia-ancf-news') . '</summary><ol>'
+        . implode('', $items) . '</ol></details></nav>' . "\n";
+    $editor = new WP_HTML_Tag_Processor($content);
+    $ordinal = 0;
+    while ($editor->next_tag('H2')) {
+        ++$ordinal;
+        if (isset($new_ids[$ordinal])) {
+            $editor->set_attribute('id', $new_ids[$ordinal]);
+        }
+        if ($ordinal === $placement) {
+            $editor->set_attribute('data-sia-toc-insert', '1');
+        }
+    }
+    $result = preg_replace_callback(
+        '~<h2\b(?:[^<>"\']|"[^"]*"|\'[^\']*\')*>~i',
+        static function (array $match) use ($nav): string {
+            $marker = ' data-sia-toc-insert="1"';
+            $tag = str_replace($marker, '', $match[0], $count);
+            return $count === 1 ? $nav . $tag : $match[0];
+        },
+        $editor->get_updated_html()
+    );
+    return is_string($result) && str_contains($result, $nav) ? $result : $content;
+}
+
 add_filter('the_content', static function (string $content): string {
-    if (defined('TOC_VERSION') || is_admin() || is_feed() || (defined('REST_REQUEST') && REST_REQUEST)
+    if (is_admin() || is_feed() || (defined('REST_REQUEST') && REST_REQUEST)
         || !is_singular('post') || !in_the_loop() || !is_main_query() || post_password_required()) {
         return $content;
     }
-    $marker = '<!-- sia-native-toc -->';
-    $disabled = '<!-- sia-native-no-toc -->';
-    if (str_contains($content, $disabled)) {
-        return str_replace([$disabled, $marker], '', $content);
-    }
-    $raw = get_option('toc-options', []);
-    $opt = is_array($raw) ? $raw : [];
-    $types = $opt['auto_insert_post_types'] ?? ['post'];
-    $has_marker = str_contains($content, $marker);
-    if ((!$has_marker && (!is_array($types) || !in_array('post', $types, true)))
-        || (!empty($opt['exclude'])) || (!empty($opt['show_heirarchy']))
-        || (isset($opt['position']) && (int) $opt['position'] !== 1)
-        || strlen($content) > 1048576
-        || preg_match('~<(?:script|style|pre|code|textarea|template)\b~i', $content)) {
-        return str_replace($marker, '', $content);
-    }
-    $levels = $opt['heading_levels'] ?? [1, 2, 3];
-    $levels = is_array($levels) ? array_map('intval', $levels) : [1, 2, 3];
-    $minimum = max(2, min(20, (int) ($opt['start'] ?? 2)));
-    $pattern = '~(<h([1-6])\b[^>]*>)(.*?)(</h\2\s*>)~isu';
-    if (!preg_match_all($pattern, $content, $found, PREG_SET_ORDER | PREG_OFFSET_CAPTURE)) {
-        return str_replace($marker, '', $content);
-    }
-    $selected = [];
-    foreach ($found as $match) {
-        $title = trim(wp_strip_all_tags($match[3][0]));
-        if (in_array((int) $match[2][0], $levels, true) && $title !== '') {
-            $selected[] = $match;
-        }
-    }
-    if (count($selected) < $minimum || count($selected) > 100) {
-        return str_replace($marker, '', $content);
-    }
-    $existing = [];
-    if (preg_match_all('~\bid\s*=\s*["\']([^"\']+)["\']~i', $content, $ids)) {
-        $existing = array_fill_keys($ids[1], true);
-    }
-    $used = [];
-    $items = [];
-    foreach ($selected as $match) {
-        $raw_title = trim(wp_strip_all_tags($match[3][0]));
-        $slug = remove_accents($raw_title);
-        $slug = str_replace(["\r", "\n", '&amp;'], [' ', ' ', ''], $slug);
-        $slug = preg_replace('/[^a-zA-Z0-9 _-]*/', '', $slug);
-        $slug = rtrim(str_replace(['  ', ' '], '_', $slug), '-_');
-        if (($opt['lowercase'] ?? true)) {
-            $slug = strtolower($slug);
-        }
-        if ($slug === '') {
-            $slug = sanitize_html_class((string) ($opt['fragment_prefix'] ?? 'i'), 'i');
-        }
-        if (($opt['hyphenate'] ?? true)) {
-            $slug = str_replace('--', '-', str_replace('_', '-', $slug));
-        }
-        $used[$slug] = ($used[$slug] ?? 0) + 1;
-        $id = $slug . ($used[$slug] > 1 ? '-' . $used[$slug] : '');
-        if (isset($existing[$id])) {
-            return str_replace($marker, '', $content);
-        }
-        $existing[$id] = true;
-        $items[] = ['match' => $match, 'id' => $id, 'title' => html_entity_decode($raw_title, ENT_QUOTES | ENT_HTML5, get_bloginfo('charset') ?: 'UTF-8')];
-    }
-    $label = isset($opt['heading_text']) && is_string($opt['heading_text']) ? wp_strip_all_tags($opt['heading_text']) : __('Contents', 'sia-ancf-news');
-    $nav = '<nav class="sia-native-toc" aria-label="' . esc_attr__('Contents', 'sia-ancf-news') . '"><strong>' . esc_html($label) . '</strong><ul>';
-    foreach ($items as $item) {
-        $nav .= '<li><a href="#' . esc_attr($item['id']) . '">' . esc_html($item['title']) . '</a></li>';
-    }
-    $nav .= '</ul></nav>';
-    $result = '';
-    $cursor = 0;
-    foreach ($items as $index => $item) {
-        $match = $item['match'];
-        $offset = $match[0][1];
-        $result .= substr($content, $cursor, $offset - $cursor);
-        if ($index === 0 && !$has_marker) {
-            $result .= $nav;
-        }
-        $result .= $match[1][0] . '<span id="' . esc_attr($item['id']) . '">' . $match[3][0] . '</span>' . $match[4][0];
-        $cursor = $offset + strlen($match[0][0]);
-    }
-    $result .= substr($content, $cursor);
-    return str_replace($marker, $has_marker ? $nav : '', $result);
+    return sia_ancf_guide_toc($content);
 }, 20);

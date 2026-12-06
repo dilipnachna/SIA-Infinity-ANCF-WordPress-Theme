@@ -248,9 +248,12 @@ button { cursor: pointer; }
 .sia-native-ad__label { display: block; font: 10px/1.2 sans-serif; color: #595959; }
 .sia-native-ad .adsbygoogle { display: block; width: 100%; }
 @media print { .sia-native-ad { display: none; } }
-.sia-native-toc { border: 1px solid #d4d4d4; border-radius: 8px; padding: 16px; margin: 20px 0; background: #f8fafc; }
-.sia-native-toc ul { margin: 8px 0 0; padding-inline-start: 24px; }
-.sia-native-toc a { display: inline-block; min-height: 24px; }
+/* Guide contents: styled native disclosure, no JavaScript or added stylesheet. */
+.site-toc { margin-block: 1.25rem; border: 1px solid var(--sia-line); border-radius: 8px; background: var(--sia-soft); }
+.site-toc summary { padding: .65rem .85rem; cursor: pointer; font-weight: 650; }
+.site-toc ol { margin: 0 0 .75rem; padding-inline: 2.15rem .85rem; }
+.site-toc a { display: inline-block; min-height: 24px; }
+.entry-content h2[id] { scroll-margin-top: 80px; }
 
 /* Main */
 .sia-main { min-height: 58vh; padding-block: 24px 54px; }

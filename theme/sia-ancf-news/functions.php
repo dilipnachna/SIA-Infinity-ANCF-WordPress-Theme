@@ -60,7 +60,9 @@ add_action('after_setup_theme', 'sia_ancf_news_setup');
 
 function sia_ancf_news_assets(): void {
     $version = wp_get_theme()->get('Version');
-    wp_enqueue_style('sia-ancf-news', get_stylesheet_uri(), [], $version);
+    $stylesheet = get_stylesheet_directory() . '/style.css';
+    $style_version = is_readable($stylesheet) ? $version . '.' . (string) filemtime($stylesheet) : $version;
+    wp_enqueue_style('sia-ancf-news', get_stylesheet_uri(), [], $style_version);
 
     $navigation = get_template_directory() . '/assets/navigation.js';
     if (is_file($navigation)) {
