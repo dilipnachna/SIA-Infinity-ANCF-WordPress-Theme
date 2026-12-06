@@ -286,7 +286,7 @@ function sia_ancf_short_document_title_parts(array $parts): array {
         unset($parts['tagline'], $parts['site']);
     } elseif (is_singular('post')) {
         unset($parts['site']);
-    } elseif (is_page() || is_home() || is_category() || is_tag() || is_attachment()) {
+    } elseif (is_page() || is_home() || is_category() || is_tag() || is_attachment() || is_author()) {
         $parts['site'] = $brand;
     }
     return $parts;
