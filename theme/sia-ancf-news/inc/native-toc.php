@@ -13,8 +13,53 @@ add_action('init', static function (): void {
     }
 }, 20);
 
+/** Keep the number control and public hook within the supported range. */
+function sia_ancf_toc_sanitize_min($value): int {
+    return is_numeric($value) ? max(1, min(100, (int) $value)) : 4;
+}
+
+add_action('customize_register', static function (WP_Customize_Manager $customizer): void {
+    $section = 'sia_ancf_toc';
+    $customizer->add_section($section, [
+        'title'    => __('Table of Contents', 'sia-ancf-news'),
+        'priority' => 160,
+    ]);
+    $customizer->add_setting('sia_ancf_toc_enabled', [
+        'type'              => 'theme_mod',
+        'default'           => true,
+        'sanitize_callback' => 'rest_sanitize_boolean',
+    ]);
+    $customizer->add_control('sia_ancf_toc_enabled', [
+        'section' => $section,
+        'label'   => __('Enable automatic ToC on single posts', 'sia-ancf-news'),
+        'type'    => 'checkbox',
+    ]);
+    $customizer->add_setting('sia_ancf_toc_min_headings', [
+        'type'              => 'theme_mod',
+        'default'           => 4,
+        'sanitize_callback' => 'sia_ancf_toc_sanitize_min',
+    ]);
+    $customizer->add_control('sia_ancf_toc_min_headings', [
+        'section'     => $section,
+        'label'       => __('Minimum H2 headings', 'sia-ancf-news'),
+        'type'        => 'number',
+        'input_attrs' => ['min' => 1, 'max' => 100, 'step' => 1],
+    ]);
+    $customizer->add_setting('sia_ancf_toc_label', [
+        'type'              => 'theme_mod',
+        'default'           => __('On this page', 'sia-ancf-news'),
+        'sanitize_callback' => 'sanitize_text_field',
+    ]);
+    $customizer->add_control('sia_ancf_toc_label', [
+        'section'     => $section,
+        'label'       => __('ToC label text', 'sia-ancf-news'),
+        'description' => __('Leave blank to use the translated default.', 'sia-ancf-news'),
+        'type'        => 'text',
+    ]);
+});
+
 /** Build navigation from rendered H2s without reserializing the rest of the article. */
-function sia_ancf_guide_toc(string $content): string {
+function sia_ancf_guide_toc(string $content, ?WP_Post $post = null): string {
     $opt_out = '<!-- sia-native-no-toc -->';
     if (str_contains($content, $opt_out)) {
         return str_replace($opt_out, '', $content);
@@ -24,6 +69,15 @@ function sia_ancf_guide_toc(string $content): string {
         || preg_match('~<nav\b[^>]*\bclass=["\'][^"\']*\bsite-toc\b~i', $content)) {
         return $content;
     }
+
+    /** Filters automatic ToC rendering for the current post. */
+    $enabled = apply_filters('sia_ancf_toc_enabled', get_theme_mod('sia_ancf_toc_enabled', true), $post);
+    if (!rest_sanitize_boolean($enabled)) {
+        return $content;
+    }
+
+    /** Filters the minimum number of body H2 elements (1–100). */
+    $minimum = apply_filters('sia_ancf_toc_min_headings', get_theme_mod('sia_ancf_toc_min_headings', 4), $post);
 
     $scan = new WP_HTML_Tag_Processor($content);
     $headings = [];
@@ -72,7 +126,7 @@ function sia_ancf_guide_toc(string $content): string {
             $headings[$active]['text'] .= $scan->get_modifiable_text();
         }
     }
-    if (count($headings) < 4) {
+    if (count($headings) < sia_ancf_toc_sanitize_min($minimum)) {
         return $content;
     }
 
@@ -89,7 +143,7 @@ function sia_ancf_guide_toc(string $content): string {
     }
 
     $new_ids = [];
-    $items = [];
+    $candidates = [];
     $linked = [];
     foreach ($headings as $i => $heading) {
         $text = trim((string) preg_replace('/\s+/u', ' ', $heading['text']));
@@ -112,14 +166,35 @@ function sia_ancf_guide_toc(string $content): string {
         }
         $linked[$id] = true;
         $label = $text !== '' ? $text : __('Untitled section', 'sia-ancf-news');
-        $items[] = '<li><a href="#' . esc_attr(rawurlencode($id)) . '">' . esc_html($label) . '</a></li>';
+        $candidates[] = ['id' => $id, 'title' => $label];
+    }
+
+    /**
+     * Filter ToC rows after structural exclusions. Each row is ['id' => string, 'title' => string].
+     * Callers may remove, reorder or rename rows. IDs must be eligible H2 targets.
+     */
+    $filtered = apply_filters('sia_ancf_toc_headings', $candidates, $post);
+    $rows = is_array($filtered) ? $filtered : $candidates;
+    $items = [];
+    foreach ($rows as $row) {
+        $id = is_array($row) ? ($row['id'] ?? null) : null;
+        if (!is_string($id) || !isset($linked[$id]) || !is_string($row['title'] ?? null)) {
+            continue;
+        }
+        unset($linked[$id]);
+        $items[] = '<li><a href="#' . esc_attr(rawurlencode($id)) . '">' . esc_html($row['title']) . '</a></li>';
     }
     if (!$items) {
         return $content;
     }
 
+    /** Filters the disclosure summary text for the current post. */
+    $default_label = __('On this page', 'sia-ancf-news');
+    $label = apply_filters('sia_ancf_toc_label', get_theme_mod('sia_ancf_toc_label', $default_label), $post);
+    $label = is_string($label) ? trim(sanitize_text_field($label)) : '';
+
     $nav = '<nav class="site-toc" aria-label="' . esc_attr__('Table of Contents', 'sia-ancf-news')
-        . '"><details><summary>' . esc_html__('On this page', 'sia-ancf-news') . '</summary><ol>'
+        . '"><details><summary>' . esc_html($label !== '' ? $label : $default_label) . '</summary><ol>'
         . implode('', $items) . '</ol></details></nav>' . "\n";
     $editor = new WP_HTML_Tag_Processor($content);
     $ordinal = 0;
@@ -149,5 +224,6 @@ add_filter('the_content', static function (string $content): string {
         || !is_singular('post') || !in_the_loop() || !is_main_query() || post_password_required()) {
         return $content;
     }
-    return sia_ancf_guide_toc($content);
+    $post = get_post();
+    return sia_ancf_guide_toc($content, $post instanceof WP_Post ? $post : null);
 }, 20);
