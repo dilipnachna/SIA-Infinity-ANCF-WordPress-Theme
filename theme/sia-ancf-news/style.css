@@ -524,7 +524,7 @@ button { cursor: pointer; }
 .author-archive-header { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: clamp(.7rem, 3vw, 1.2rem); align-items: start; }
 .author-archive-header .author-box__avatar { grid-column: 1; grid-row: 1 / span 4; width: clamp(48px, 10vw, 64px); height: clamp(48px, 10vw, 64px); }
 .author-archive-header > :not(.author-box__avatar) { grid-column: 2; min-width: 0; }
-.author-archive-header h1 { overflow-wrap: anywhere; }
+.author-archive-header h1 { font-size: clamp(1.45rem, 3vw, 2.25rem); line-height: 1.16; overflow-wrap: anywhere; }
 .author-archive-header__posts { justify-self: start; margin-block-start: .55rem; font-size: .85rem; text-underline-offset: .16em; }
 #author-posts { scroll-margin-top: 80px; }
 
