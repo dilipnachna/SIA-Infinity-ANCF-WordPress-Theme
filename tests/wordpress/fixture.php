@@ -13,7 +13,7 @@ switch_theme('sia-ancf-news');
 update_option('permalink_structure','/%postname%/');
 flush_rewrite_rules();
 $terms=[];
-foreach (['science','civic','culture'] as $slug) {
+foreach (['science','civic','culture','studio'] as $slug) {
     $res=wp_insert_term(ucfirst($slug),'category',['slug'=>$slug]);
     if(is_wp_error($res)){fwrite(STDERR,$res->get_error_message());exit(3);}
     $terms[$slug]=(int)$res['term_id'];
@@ -40,15 +40,21 @@ $spec=[
  ['Jensen Huang Biography Age Wife Nvidia Career','jensen-huang-bio','culture'],
  ['Lori Mills Huang Biography Wife of Nvidia CEO Jensen Huang','lori-huang-bio','culture'],
  ['Alice Huang Biography Nvidia Career Jensen Huang Family','alice-huang-bio','culture'],
+ ['Ceramic Kiln Heat Guide','ceramic-kiln-guide','studio'],
+ ['Ceramic Kiln Heat Notes','ceramic-kiln-tagged','studio'],
+ ['Porcelain Glaze Catalogue','porcelain-glaze-catalogue','studio'],
+ ['Woodcraft Tools and Safety','woodcraft-tools-safety','studio'],
 ];
 $posts=[];
 foreach($spec as [$title,$slug,$category]){
  $body = str_starts_with($slug, 'solar-mission') ? '<p>Solar mission space research satellite and rocket launch details.</p><p>Mission progress and scientific coverage.</p>' : '<p>Fixture story for WordPress theme compatibility.</p><h2>Details</h2><p>Published test content.</p>';
  if ($slug === 'travel-jaisalmer-road') { $body = '<p>Tourist travel guide about reaching Jaisalmer by train flight bus and highway road routes.</p><p>Plan a comfortable holiday and book transport for the Rajasthan desert destination.</p>'; }
  if ($slug === 'jaisalmer-road-accident') { $body = '<p>Army accident report: officers injured after military vehicle overturned near Jaisalmer.</p><p>Police registered a road accident case while the injured were taken to hospital.</p>'; }
+ if (str_starts_with($slug,'ceramic-kiln')) { $body = '<p>Ceramic kiln heat firing temperature clay heating before cooling.</p>'; }
  $id=wp_insert_post(['post_type'=>'post','post_status'=>'publish','post_title'=>$title,'post_name'=>$slug,'post_content'=>$body,'post_category'=>[$terms[$category]]],true);
  if(is_wp_error($id)){fwrite(STDERR,$id->get_error_message());exit(4);}
  if (in_array($slug,['newport-fishermen-rescue','benefits-forecast-2032','talarico-snl-campaign'],true)) { wp_set_post_tags((int)$id,['USA'],false); }
+ if (str_starts_with($slug,'ceramic-kiln')) { wp_set_post_tags((int)$id,['Studio Kiln'],false); }
  $posts[$slug]=(int)$id;
 }
 if (class_exists('SIA_Native_Fibonacci_KNN_Inlinks')) {fwrite(STDERR, 'LEGACY_FIBONACCI_STILL_ACTIVE\\n');exit(5);}

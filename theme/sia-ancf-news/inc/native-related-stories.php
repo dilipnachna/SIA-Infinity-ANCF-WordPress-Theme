@@ -18,7 +18,7 @@ final class SIA_Native_Related_Stories {
 
     /** @param array<int,int> $fallback @param array<int,int> $exclude @return array<int,int> */
     public static function recommend(array $fallback, int $post_id, int $limit = 3, array $exclude = []): array {
-        $limit = max(1, min(3, $limit));
+        $limit = max(1, min(18, $limit));
         $target = get_post($post_id);
         if (!$target instanceof WP_Post || $target->post_type !== 'post' || $target->post_status !== 'publish') {
             return [];

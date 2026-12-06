@@ -30,30 +30,27 @@ sidebar = re.search(r'<aside class="sia-single-sidebar".*?</aside>', page, flags
 if sidebar:
     for title in ("Solar Mission Satellite Update", "Solar Mission Rocket Progress", "Solar Mission Research Report"):
         assert title not in sidebar.group(0), "Related card duplicated in sidebar"
-# Adversarial: same generic category and 'USA' tag do not establish topical similarity.
-with urlopen(BASE := "http://127.0.0.1:18087/newport-fishermen-rescue/", timeout=20) as response:
-    unrelated_page = response.read().decode("utf-8", errors="replace")
-unrelated_section = re.search(r'<section class="sia-related">(.*?)</section>', unrelated_page, flags=re.S)
-if unrelated_section:
-    assert "Social Security Benefits Forecast 2032" not in unrelated_section.group(1), "False match: generic USA tag"
-    assert "James Talarico Campaign on Saturday Night Live" not in unrelated_section.group(1), "False match: same broad category"
+# Check that a vetted shared-tag match is first and category fills the other two slots.
+with urlopen("http://127.0.0.1:18087/ceramic-kiln-guide/", timeout=20) as response:
+    fallback_page = response.read().decode("utf-8", errors="replace")
+fallback = re.search(r'<section class="sia-related">(.*?)</section>', fallback_page, flags=re.S)
+assert fallback, "Primary-category fallback missing"
+titles = re.findall(r'<h3[^>]*>\s*<a[^>]*>(.*?)</a>\s*</h3>', fallback.group(1), flags=re.S)
+assert len(titles) == 3 and titles[0] == "Ceramic Kiln Heat Notes", titles
+assert set(titles[1:]) == {"Porcelain Glaze Catalogue", "Woodcraft Tools and Safety"}, titles
+
+# A crossing of categories still requires a vetted shared-tag match.
 with urlopen("http://127.0.0.1:18087/travel-jaisalmer-road/", timeout=20) as response:
     travel_page = response.read().decode("utf-8", errors="replace")
 travel_related = re.search(r'<section class="sia-related">(.*?)</section>', travel_page, flags=re.S)
 if travel_related:
     assert "Army Officer Injured in Jaisalmer Road Accident" not in travel_related.group(1), "False match: travel guide vs. road accident"
 
-# Adversarial: generic biography templates cannot join unrelated people.
-with urlopen("http://127.0.0.1:18087/michael-sanft-bio/", timeout=20) as response:
-    michael_page = response.read().decode("utf-8", errors="replace")
-michael_related = re.search(r'<section class="sia-related">(.*?)</section>', michael_page, flags=re.S)
-if michael_related:
-    assert "Jensen Huang Biography" not in michael_related.group(1), "False match: generic biography title"
+# Related entity stories keep their rank; category fallback may fill spare slots.
 with urlopen("http://127.0.0.1:18087/jensen-huang-bio/", timeout=20) as response:
     jensen_page = response.read().decode("utf-8", errors="replace")
 jensen_related = re.search(r'<section class="sia-related">(.*?)</section>', jensen_page, flags=re.S)
 assert jensen_related, "Related person/entity profiles missing"
-assert "Michael Sanft Attorney" not in jensen_related.group(1), "Unrelated biography recommended"
 assert "Lori Mills Huang" in jensen_related.group(1), "Related Huang biography missing"
 
-print("PASS: exactly three topical Related Stories cards with thumbnail and heading only")
+print("PASS: topical ranking, primary-category backfill, and clean card presentation")

@@ -13,14 +13,9 @@
   }))) : [];
   $related_pool = array_slice($related_pool, 0, 13);
 
-  // Reserve the most relevant articles for the main Related Stories block
-  // BEFORE the sidebar claims any IDs. The sidebar is a secondary surface.
-  $related_fallback = array_slice($related_pool, 0, 3);
-  $related_ids = apply_filters('sia_ancf_news_related_story_ids', $related_fallback, $post_id, 3, []);
-  $related_ids = is_array($related_ids) ? array_values(array_unique(array_filter(array_map('absint', $related_ids), static function (int $candidate_id) use ($post_id): bool {
-      return $candidate_id > 0 && $candidate_id !== (int) $post_id && get_post_type($candidate_id) === 'post' && get_post_status($candidate_id) === 'publish' && get_post_field('post_password', $candidate_id) === '';
-  }))) : [];
-  $related_ids = array_slice($related_ids, 0, 3);
+  // Related Stories owns the first slots; the sidebar cannot duplicate them.
+  $related_count = sia_ancf_related_posts_count((int) $post_id);
+  $related_ids = sia_ancf_single_related_ids((int) $post_id, $related_pool, $related_count);
 
   // More Stories may use a broader/fresher pool, but it must not duplicate
   // the higher-priority Related Stories recommendations.
@@ -37,6 +32,7 @@
   $excerpt = trim((string) get_the_excerpt($post_id));
   $published = get_the_date('', $post_id);
   $modified_label = sia_ancf_news_modified_label($post_id);
+  $reading_time = sia_ancf_reading_time((int) $post_id);
   ?>
   <div class="sia-single-layout<?php echo $sidebar_ids ? '' : ' sia-single-layout--solo'; ?>">
     <article <?php post_class('sia-single-main'); ?>>
@@ -56,7 +52,12 @@
           <?php if ($modified_label !== '') : ?>
             <time datetime="<?php echo esc_attr(get_the_modified_date(DATE_W3C)); ?>"><?php echo esc_html($modified_label); ?></time>
           <?php endif; ?>
+          <?php if ($reading_time !== null) : ?>
+            <?php /* translators: %d: estimated minutes to read the post. */ ?>
+            <span class="sia-reading-time"><?php printf(esc_html__('%d min read', 'sia-ancf-news'), $reading_time); ?></span>
+          <?php endif; ?>
         </div>
+        <?php sia_ancf_single_share_buttons((int) $post_id); ?>
       </header>
 
       <?php if (has_post_thumbnail()) : ?>
@@ -87,12 +88,7 @@
         <?php comments_template(); ?>
       <?php endif; ?>
 
-      <aside class="author-box">
-        <strong><?php the_author_posts_link(); ?></strong>
-        <?php if (get_the_author_meta('description')) : ?>
-          <p><?php echo esc_html(get_the_author_meta('description')); ?></p>
-        <?php endif; ?>
-      </aside>
+      <?php sia_ancf_single_author_box((int) $post_id); ?>
 
       <?php if ($related_ids) : ?>
         <section class="sia-related">
