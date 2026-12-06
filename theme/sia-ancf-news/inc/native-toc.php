@@ -13,40 +13,8 @@ add_action('init', static function (): void {
     }
 }, 20);
 
-/** Use language signals first, then exact assigned category slugs. */
-function sia_ancf_guide_toc_labels(string $title, array $category_slugs, array $terms = []): array {
-    $hindi = (bool) preg_match('/\p{Devanagari}/u', $title);
-    foreach (array_merge($category_slugs, $terms) as $term) {
-        $decoded = rawurldecode($term);
-        if (preg_match('/\p{Devanagari}/u', $decoded) || preg_match('/(?:^|-)(?:hi|hindi)(?:-|$)/i', $decoded)) {
-            $hindi = true;
-            break;
-        }
-    }
-    if ($hindi) {
-        return ['इस लेख में', 'विषय सूची'];
-    }
-
-    $types = [
-        'In this guide'   => ['travel', 'guide', 'guides', 'travel-guide', 'travel-guides'],
-        'In this story'   => ['news', 'jaisalmer-news', 'local-news'],
-        'In this profile' => ['biography', 'biographies', 'profile', 'profiles'],
-    ];
-    foreach ($types as $label => $slugs) {
-        if (array_intersect($slugs, $category_slugs)) {
-            return [$label, 'Table of Contents'];
-        }
-    }
-    return ['On this page', 'Table of Contents'];
-}
-
-function sia_ancf_guide_toc_is_quick_summary(array $heading): bool {
-    return in_array($heading['id'], ['at-a-glance', 'quick-hotel-comparison'], true)
-        || (bool) preg_match('/^at\s+a\s+glance[.!:]?$/iu', trim($heading['text']));
-}
-
 /** Build navigation from rendered H2s without reserializing the rest of the article. */
-function sia_ancf_guide_toc(string $content, ?WP_Post $post = null): string {
+function sia_ancf_guide_toc(string $content): string {
     $opt_out = '<!-- sia-native-no-toc -->';
     if (str_contains($content, $opt_out)) {
         return str_replace($opt_out, '', $content);
@@ -85,7 +53,11 @@ function sia_ancf_guide_toc(string $content, ?WP_Post $post = null): string {
             }
             if ($tag === 'H2') {
                 $active = $ordinal;
-                $headings[$active] = ['id' => $id, 'text' => ''];
+                $headings[$active] = [
+                    'id'      => $id,
+                    'text'    => '',
+                    'exclude' => $scan->has_class('no-toc') || $scan->get_attribute('data-no-toc') === 'true',
+                ];
             } elseif ($active !== null && $tag === 'BR') {
                 $headings[$active]['text'] .= ' ';
             } elseif ($active !== null && $tag === 'IMG') {
@@ -104,15 +76,17 @@ function sia_ancf_guide_toc(string $content, ?WP_Post $post = null): string {
         return $content;
     }
 
-    // A leading summary table is part of the introduction, even if it has an H2.
+    // Leave any leading excluded headings and their content above the navigation.
     $placement = null;
     foreach ($headings as $i => $heading) {
-        if (!sia_ancf_guide_toc_is_quick_summary($heading)) {
+        if (!$heading['exclude']) {
             $placement = $i;
             break;
         }
     }
-    $placement = $placement ?? array_key_first($headings);
+    if ($placement === null) {
+        return $content;
+    }
 
     $new_ids = [];
     $items = [];
@@ -133,7 +107,7 @@ function sia_ancf_guide_toc(string $content, ?WP_Post $post = null): string {
             $new_ids[$i] = $id;
         }
         // Never rewrite existing even malformed or duplicate IDs.
-        if (sia_ancf_guide_toc_is_quick_summary($heading) || !is_string($id) || $id === '' || isset($linked[$id])) {
+        if ($i < $placement || $heading['exclude'] || !is_string($id) || $id === '' || isset($linked[$id])) {
             continue;
         }
         $linked[$id] = true;
@@ -144,24 +118,8 @@ function sia_ancf_guide_toc(string $content, ?WP_Post $post = null): string {
         return $content;
     }
 
-    $category_slugs = [];
-    $language_terms = [];
-    if ($post !== null) {
-        foreach (get_the_category($post->ID) as $category) {
-            $category_slugs[] = $category->slug;
-            $language_terms[] = $category->name;
-        }
-        $tags = get_the_tags($post->ID);
-        if (is_array($tags)) {
-            foreach ($tags as $tag) {
-                $language_terms[] = $tag->slug;
-                $language_terms[] = $tag->name;
-            }
-        }
-    }
-    [$label, $aria] = sia_ancf_guide_toc_labels($post ? $post->post_title : '', $category_slugs, $language_terms);
-    $nav = '<nav class="site-toc" aria-label="' . esc_attr($aria)
-        . '"><details><summary>' . esc_html($label) . '</summary><ol>'
+    $nav = '<nav class="site-toc" aria-label="' . esc_attr__('Table of Contents', 'sia-ancf-news')
+        . '"><details><summary>' . esc_html__('On this page', 'sia-ancf-news') . '</summary><ol>'
         . implode('', $items) . '</ol></details></nav>' . "\n";
     $editor = new WP_HTML_Tag_Processor($content);
     $ordinal = 0;
@@ -191,6 +149,5 @@ add_filter('the_content', static function (string $content): string {
         || !is_singular('post') || !in_the_loop() || !is_main_query() || post_password_required()) {
         return $content;
     }
-    $post = get_post();
-    return sia_ancf_guide_toc($content, $post instanceof WP_Post ? $post : null);
+    return sia_ancf_guide_toc($content);
 }, 20);
