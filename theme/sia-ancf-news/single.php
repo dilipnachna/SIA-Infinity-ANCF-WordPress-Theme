@@ -125,9 +125,17 @@
       <?php endif; ?>
     </article>
 
-    <?php if ($sidebar_ids) : ?>
-      <aside class="sia-single-sidebar" aria-label="<?php esc_attr_e('More stories', 'sia-ancf-news'); ?>">
-        <h2 class="sia-sidebar-label"><?php esc_html_e('More Stories', 'sia-ancf-news'); ?></h2>
+    <?php if ($sidebar_ids) :
+        $sidebar_default_label = $category
+            /* translators: %s: the category name. */
+            ? sprintf(__('More in %s', 'sia-ancf-news'), $category->name)
+            : __('More Stories', 'sia-ancf-news');
+        $sidebar_label = apply_filters('sia_ancf_more_stories_label', $sidebar_default_label, $category, (int) $post_id);
+        $sidebar_label = is_string($sidebar_label) && trim($sidebar_label) !== '' ? $sidebar_label : $sidebar_default_label;
+        $sidebar_heading_id = 'sia-more-stories-' . (int) $post_id;
+    ?>
+      <aside class="sia-single-sidebar" aria-labelledby="<?php echo esc_attr($sidebar_heading_id); ?>">
+        <h2 id="<?php echo esc_attr($sidebar_heading_id); ?>" class="sia-sidebar-label"><?php echo esc_html($sidebar_label); ?></h2>
         <div class="sia-sidebar-list">
           <?php foreach ($sidebar_ids as $sidebar_id) : ?>
             <?php sia_ancf_news_render_card($sidebar_id, 'compact'); ?>
