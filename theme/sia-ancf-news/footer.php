@@ -27,13 +27,35 @@ $footer_menu_heading = is_string($footer_menu_heading) && trim($footer_menu_head
     <section>
       <h2 class="sia-footer-heading"><?php echo esc_html($footer_menu_heading); ?></h2>
       <?php if (has_nav_menu('footer')) : ?>
-        <?php wp_nav_menu([
+        <?php
+        $footer_icons = (bool) get_theme_mod('sia_ancf_footer_social_icons', false);
+        $render_social_title = static function ($title, $item, $args) {
+            if (($args->theme_location ?? '') !== 'footer') { return $title; }
+            $host = preg_replace('/^www\./i', '', strtolower((string) wp_parse_url($item->url, PHP_URL_HOST)));
+            $icons = [
+                'facebook.com' => '<path d="M14 21v-8h3l.5-4H14V7c0-1 .5-2 2-2h2V2h-3c-4 0-5 2-5 5v2H7v4h3v8"/>',
+                'instagram.com' => '<rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><path d="M17.5 6.5h.01"/>',
+                'youtube.com' => '<rect x="3" y="5.5" width="18" height="13" rx="3"/><path d="m10 9 5 3-5 3z"/>',
+                'x.com' => '<path d="M4 3h4l12 18h-4L4 3zm16 0L4 21"/>',
+                'rss' => '<circle cx="5" cy="19" r="1"/><path d="M4 11a9 9 0 0 1 9 9M4 4a16 16 0 0 1 16 16"/>',
+            ];
+            $host = $host === 'twitter.com' ? 'x.com' : $host;
+            $type = untrailingslashit($item->url) === untrailingslashit(get_feed_link()) ? 'rss' : $host;
+            if (!isset($icons[$type])) { return $title; }
+            $label = wp_strip_all_tags(html_entity_decode($title, ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+            $svg = '<svg width="21" height="21" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">';
+            return $svg . $icons[$type] . '</svg><span class="screen-reader-text">' . esc_html($label) . '</span>';
+        };
+        if ($footer_icons) { add_filter('nav_menu_item_title', $render_social_title, 10, 3); }
+        wp_nav_menu([
             'theme_location' => 'footer',
             'container'      => false,
-            'menu_class'     => 'sia-footer-links',
+            'menu_class'     => 'sia-footer-links' . ($footer_icons ? ' sia-footer-links--icons' : ''),
             'depth'          => 1,
             'fallback_cb'    => false,
-        ]); ?>
+        ]);
+        if ($footer_icons) { remove_filter('nav_menu_item_title', $render_social_title, 10); }
+        ?>
       <?php else : ?>
         <ul class="sia-footer-links">
           <li><a href="<?php echo esc_url(home_url('/')); ?>"><?php esc_html_e('Home', 'sia-ancf-news'); ?></a></li>
