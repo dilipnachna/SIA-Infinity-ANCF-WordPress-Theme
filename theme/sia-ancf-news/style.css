@@ -245,6 +245,10 @@ button { cursor: pointer; }
 .sia-story-card__title a { display: inline-block; min-height: 24px; }
 :focus-visible { outline: 3px solid #005fcc; outline-offset: 3px; }
 .sia-native-ad { min-height: 250px; min-width: 0; margin: 10px auto; text-align: center; }
+.site-header .sia-native-ad[data-sia-ad-placement="header"] {
+  width: min(calc(100% - 32px), var(--sia-shell));
+  margin-block: 18px 22px;
+}
 .sia-native-ad__label { display: block; font: 10px/1.2 sans-serif; color: #595959; }
 .sia-native-ad .adsbygoogle { display: block; width: 100%; }
 @media print { .sia-native-ad { display: none; } }
