@@ -8,12 +8,43 @@ if (!defined('ABSPATH')) {
 }
 
 final class SIA_Native_Related_Stories {
-    private const POLICY_VERSION = 'related-four-signals-v4-genre-stopwords';
+    private const POLICY_VERSION = 'related-v5-specific-categories';
     private const MAX_CANDIDATES = 420;
     private const CACHE_TTL = HOUR_IN_SECONDS;
 
     public static function boot(): void {
         add_filter('sia_ancf_news_related_story_ids', [self::class, 'recommend'], 20, 4);
+        add_action('set_object_terms', [self::class, 'invalidate_terms'], 10, 6);
+    }
+
+    /** Invalidate the bounded recommendation cache when published post terms actually change. */
+    public static function invalidate_terms($object_id, $terms, $tt_ids, $taxonomy, $append, $old_tt_ids): void {
+        if (!in_array($taxonomy, ['category', 'post_tag'], true) || get_post_type($object_id) !== 'post'
+            || get_post_status($object_id) !== 'publish') {
+            return;
+        }
+        $old = array_map('intval', (array) $old_tt_ids);
+        $new = array_map('intval', (array) $tt_ids);
+        if ($append) { $new = array_values(array_unique(array_merge($old, $new))); }
+        sort($old);
+        sort($new);
+        if ($old !== $new) { update_option('sia_ancf_related_terms_revision', wp_generate_uuid4(), false); }
+    }
+
+    /** @return array<int,int> */
+    private static function specific_categories(int $post_id): array {
+        static $specific = [];
+        $categories = wp_get_post_categories($post_id, ['fields' => 'ids']);
+        return array_values(array_filter(array_map('absint', (array) $categories), static function (int $id) use (&$specific): bool {
+            if (!array_key_exists($id, $specific)) {
+                $term = get_term($id, 'category');
+                // The News root or another section umbrella is not topical evidence.
+                $specific[$id] = $term instanceof WP_Term && !$term->parent
+                    ? !get_term_children($id, 'category')
+                    : $term instanceof WP_Term;
+            }
+            return $specific[$id];
+        }));
     }
 
     /** @param array<int,int> $fallback @param array<int,int> $exclude @return array<int,int> */
@@ -25,7 +56,7 @@ final class SIA_Native_Related_Stories {
         }
 
         $cache_key = 'sia_related_' . md5(
-            self::POLICY_VERSION . '|' . $post_id . '|' . $target->post_modified_gmt . '|' . get_lastpostmodified('GMT')
+            self::POLICY_VERSION . '|' . $post_id . '|' . $target->post_modified_gmt . '|' . get_lastpostmodified('GMT') . '|' . get_option('sia_ancf_related_terms_revision', '')
         );
         $cached = get_transient($cache_key);
         if (!is_array($cached)) {
@@ -69,37 +100,25 @@ final class SIA_Native_Related_Stories {
 
             $shared_title = count(array_intersect_key($target_profile['title'], $source_profile['title']));
             $shared_tags = count(array_intersect($target_profile['tags'], $source_profile['tags']));
-            // Broad location/category labels alone do not establish relevance.
-            if ($shared_title === 0) {
-                continue;
-            }
-
             $semantic = self::cosine($target_profile['document'], $source_profile['document']);
             $intent = self::cosine($target_profile['title'], $source_profile['title']);
-            $title_context = $shared_title / max(1, min(count($target_profile['title']), count($source_profile['title'])));
-            $tag_context = $shared_tags > 0 ? $shared_tags / max(1, min(count($target_profile['tags']), count($source_profile['tags']))) : 0.0;
-            $shared_categories = count(array_intersect($target_profile['categories'], $source_profile['categories']));
-            $category_context = $shared_categories > 0 ? 1.0 : 0.0;
-            $context = min(1.0, 0.70 * $title_context + 0.22 * $tag_context + 0.08 * $category_context);
+            $shared_headline = array_intersect_key($target_profile['title'], $source_profile['title']);
+            $content_context = self::cosine(array_diff_key($target_profile['document'], $shared_headline), array_diff_key($source_profile['document'], $shared_headline));
+            $same_category = (bool) array_intersect($target_profile['categories'], $source_profile['categories']);
 
-            // Three editorially meaningful routes to a related story:
-            // 1. Same category and at least two non-generic headline keywords.
-            // 2. Same topical cluster (two matching tags), shared headline concept,
-            //    and strong document similarity.
-            // 3. Across categories, require exceptionally strong content overlap
-            //    so a travel article does not recommend a road-accident report.
-            $same_category_headline = $shared_categories > 0
-                && $shared_title >= 2 && $intent >= 0.18 && $semantic >= 0.14;
-            $same_topic_cluster = $shared_categories > 0
-                && $shared_tags >= 2 && $shared_title >= 1
-                && $intent >= 0.12 && $semantic >= 0.25;
-            $cross_category_topic = $shared_categories === 0
-                && $shared_title >= 2 && $intent >= 0.22 && $semantic >= 0.42;
-            if ((!$same_category_headline && !$same_topic_cluster && !$cross_category_topic)
-                || $context < 0.15) {
+            // A section or place alone cannot fill a slot. Cross-section links
+            // must have stronger text evidence, even when there is a shared tag.
+            $same_section = $same_category && $content_context >= 0.10 && (
+                ($shared_title >= 2 && $intent >= 0.18 && $semantic >= 0.16)
+                || ($semantic >= 0.25 && ($shared_tags > 0 || $shared_title > 0))
+            );
+            $tagged_topic = $shared_tags > 0 && $shared_title > 0 && $semantic >= 0.28 && $content_context >= 0.18;
+            $strong_topic = $semantic >= 0.43 && $content_context >= 0.18 && ($shared_title >= 2 || $shared_tags >= 2);
+            if (!$same_section && !$tagged_topic && !$strong_topic) {
                 continue;
             }
 
+            $context = min(1.0, 0.65 * $content_context + 0.20 * min(1.0, $shared_tags / 2) + 0.15 * (int) $same_category);
             $published = strtotime($source->post_date_gmt . ' UTC');
             $age_days = $published ? max(0.0, (time() - $published) / DAY_IN_SECONDS) : 3650.0;
             $freshness = exp(-$age_days / 180.0);
@@ -117,7 +136,7 @@ final class SIA_Native_Related_Stories {
 
     /** @param array<int,int> $fallback @return array<int,int> */
     private static function candidate_ids(WP_Post $target, array $fallback): array {
-        $categories = wp_get_post_categories($target->ID, ['fields' => 'ids']);
+        $categories = self::specific_categories($target->ID);
         $tags = wp_get_post_tags($target->ID, ['fields' => 'ids']);
         $categories = is_array($categories) ? array_map('absint', $categories) : [];
         $tags = is_array($tags) ? array_map('absint', $tags) : [];
@@ -178,7 +197,7 @@ final class SIA_Native_Related_Stories {
             }
         }
         $tags = wp_get_post_tags($post->ID, ['fields' => 'ids']);
-        $categories = wp_get_post_categories($post->ID, ['fields' => 'ids']);
+        $categories = self::specific_categories($post->ID);
         return [
             'title' => $title_vector,
             'document' => $document,
