@@ -28,6 +28,8 @@
     </div>
   </div>
 
+  <?php do_action('sia_ancf_header_ad'); ?>
+
   <div class="sia-brandbar">
     <div class="sia-shell sia-brandbar__inner">
       <div class="sia-brand">
@@ -65,7 +67,6 @@
       ]); ?>
     </div>
   </nav>
-  <?php do_action('sia_ancf_header_ad'); ?>
 </header>
 
 <main id="primary-content" class="sia-main">
