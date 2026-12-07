@@ -31,7 +31,14 @@
 
   $excerpt = trim((string) get_the_excerpt($post_id));
   $published = get_the_date('', $post_id);
-  $modified_label = sia_ancf_news_modified_label($post_id);
+  $published_iso = get_the_date(DATE_W3C, $post_id);
+  $modified = get_the_modified_date('', $post_id);
+  $modified_iso = get_the_modified_date(DATE_W3C, $post_id);
+  if (!$modified || !$modified_iso) {
+    $modified = $published;
+    $modified_iso = $published_iso;
+  }
+  $show_published = substr((string) $published_iso, 0, 10) !== substr((string) $modified_iso, 0, 10);
   $reading_time = sia_ancf_reading_time((int) $post_id);
   ?>
   <div class="sia-single-layout<?php echo $sidebar_ids ? '' : ' sia-single-layout--solo'; ?>">
@@ -48,9 +55,11 @@
         <?php endif; ?>
         <div class="sia-byline">
           <span><?php esc_html_e('By', 'sia-ancf-news'); ?> <?php the_author_posts_link(); ?></span>
-          <time datetime="<?php echo esc_attr(get_the_date(DATE_W3C)); ?>"><?php echo esc_html($published); ?></time>
-          <?php if ($modified_label !== '') : ?>
-            <time datetime="<?php echo esc_attr(get_the_modified_date(DATE_W3C)); ?>"><?php echo esc_html($modified_label); ?></time>
+          <?php if ($show_published && $published) : ?>
+            <span class="sia-published-date"><?php esc_html_e('Published:', 'sia-ancf-news'); ?> <time datetime="<?php echo esc_attr($published_iso); ?>"><?php echo esc_html($published); ?></time></span>
+          <?php endif; ?>
+          <?php if ($modified) : ?>
+            <span class="sia-last-updated"><?php esc_html_e('Last updated:', 'sia-ancf-news'); ?> <time datetime="<?php echo esc_attr($modified_iso); ?>"><?php echo esc_html($modified); ?></time></span>
           <?php endif; ?>
           <?php if ($reading_time !== null) : ?>
             <?php /* translators: %d: estimated minutes to read the post. */ ?>
