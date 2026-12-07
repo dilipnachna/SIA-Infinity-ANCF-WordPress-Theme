@@ -21,41 +21,19 @@ function sia_ancf_related_posts_count(int $post_id): int {
 /** Topical matches with shared tags first, followed by the exact primary category. */
 function sia_ancf_single_related_ids(int $post_id, array $pool, int $limit): array {
     if ($limit < 1) { return []; }
-    $tags = wp_get_post_tags($post_id, ['fields' => 'ids']);
-    $tags = is_array($tags) ? $tags : [];
-    $primary = sia_ancf_breadcrumbs_primary_category($post_id);
+    // Do not backfill with unranked category posts. Fewer cards are better
+    // than an unrelated recommendation from the same regional desk.
     $ranked = apply_filters('sia_ancf_news_related_story_ids', $pool, $post_id, 18, []);
     $selected = [];
-    $category_ranked = [];
-    $eligible = static function (int $id) use ($post_id): bool {
-        return $id > 0 && $id !== $post_id && get_post_type($id) === 'post'
-            && get_post_status($id) === 'publish' && get_post_field('post_password', $id) === '';
-    };
-    if (is_array($ranked)) {
-        foreach ($ranked as $id) {
-            $id = absint($id);
-            if (!$eligible($id)) { continue; }
-            if ($tags && has_term($tags, 'post_tag', $id)) {
-                $selected[$id] = $id;
-            } elseif ($primary && has_category((int) $primary->term_id, $id)) {
-                $category_ranked[$id] = $id;
-            }
+    foreach (is_array($ranked) ? $ranked : [] as $candidate) {
+        $id = absint($candidate);
+        if ($id && $id !== $post_id && !isset($selected[$id]) && get_post_type($id) === 'post'
+            && get_post_status($id) === 'publish' && get_post_field('post_password', $id) === '') {
+            $selected[$id] = $id;
+            if (count($selected) >= $limit) { break; }
         }
     }
-    $selected += $category_ranked;
-    if ($primary && count($selected) < $limit) {
-        $query = new WP_Query([
-            'post_type' => 'post', 'post_status' => 'publish', 'has_password' => false,
-            'category__in' => [(int) $primary->term_id], 'post__not_in' => array_merge([$post_id], array_values($selected)),
-            'posts_per_page' => $limit - count($selected), 'fields' => 'ids',
-            'ignore_sticky_posts' => true, 'no_found_rows' => true, 'orderby' => ['date' => 'DESC', 'ID' => 'DESC'],
-        ]);
-        foreach ($query->posts as $id) {
-            $id = absint($id);
-            if ($eligible($id)) { $selected[$id] = $id; }
-        }
-    }
-    return array_slice(array_values($selected), 0, $limit);
+    return array_values($selected);
 }
 
 function sia_ancf_reading_time(int $post_id): ?int {
