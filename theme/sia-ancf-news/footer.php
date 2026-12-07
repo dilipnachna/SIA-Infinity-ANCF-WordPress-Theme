@@ -2,6 +2,9 @@
 <?php
 $short_brand = sia_ancf_short_brand_name();
 $footer_brand = $short_brand !== '' ? $short_brand : get_bloginfo('name');
+$footer_default_description = $short_brand === '' ? get_bloginfo('description') : '';
+$footer_description = get_theme_mod('sia_ancf_footer_description', $footer_default_description);
+$footer_description = is_string($footer_description) ? trim($footer_description) : $footer_default_description;
 $footer_default_menu_heading = __('Information', 'sia-ancf-news');
 $footer_menu_heading = get_theme_mod('sia_ancf_footer_menu_heading', $footer_default_menu_heading);
 $footer_menu_heading = is_string($footer_menu_heading) && trim($footer_menu_heading) !== '' ? $footer_menu_heading : $footer_default_menu_heading;
@@ -10,8 +13,8 @@ $footer_menu_heading = is_string($footer_menu_heading) && trim($footer_menu_head
   <div class="sia-shell sia-footer-grid">
     <section>
       <h2 class="sia-footer-title"><?php echo esc_html($footer_brand); ?></h2>
-      <?php if ($short_brand === '' && get_bloginfo('description')) : ?>
-        <p><?php echo esc_html(get_bloginfo('description')); ?></p>
+      <?php if ($footer_description !== '') : ?>
+        <p><?php echo esc_html($footer_description); ?></p>
       <?php endif; ?>
     </section>
 
