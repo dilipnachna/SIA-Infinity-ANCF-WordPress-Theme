@@ -16,6 +16,14 @@
   // Related Stories owns the first slots; the sidebar cannot duplicate them.
   $related_count = sia_ancf_related_posts_count((int) $post_id);
   $related_ids = sia_ancf_single_related_ids((int) $post_id, $related_pool, $related_count);
+  $custom_related = apply_filters('sia_ancf_single_related_post_ids', $related_ids, (int) $post_id, $related_count);
+  if (is_array($custom_related) && $custom_related !== $related_ids) {
+    $custom_related = array_unique(array_map('absint', $custom_related));
+    $related_ids = array_slice(array_values(array_filter($custom_related, static function (int $id) use ($post_id): bool {
+      return $id > 0 && $id !== (int) $post_id && get_post_type($id) === 'post'
+          && get_post_status($id) === 'publish' && get_post_field('post_password', $id) === '';
+    })), 0, $related_count);
+  }
 
   // More Stories may use a broader/fresher pool, but it must not duplicate
   // the higher-priority Related Stories recommendations.
@@ -33,7 +41,13 @@
   $modified = get_post_datetime($post_id, 'modified') ?: get_post_datetime($post_id, 'date');
   $modified_iso = $modified ? $modified->format(DATE_W3C) : '';
   $modified_date = $modified ? wp_date(get_option('date_format'), $modified->getTimestamp()) : '';
-  $modified_time = $modified ? wp_date(get_option('time_format') . ' T', $modified->getTimestamp()) : '';
+  $modified_time = $modified ? wp_date(get_option('time_format'), $modified->getTimestamp()) : '';
+  if ($modified && $modified_time) {
+    $zone = apply_filters('sia_ancf_byline_timezone_label', $modified->format('T'), $modified, (int) $post_id);
+    if (is_string($zone) && $zone !== '') {
+      $modified_time .= ' ' . $zone;
+    }
+  }
   $reading_time = sia_ancf_reading_time((int) $post_id);
   ?>
   <div class="sia-single-layout<?php echo $sidebar_ids ? '' : ' sia-single-layout--solo'; ?>">
