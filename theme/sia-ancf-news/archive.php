@@ -13,6 +13,7 @@
       <?php endwhile; ?>
     </div>
     <?php the_posts_pagination(); ?>
+    <?php do_action('sia_ancf_after_archive_posts', get_queried_object()); ?>
   <?php else : ?>
     <section class="sia-empty-state"><p><?php esc_html_e('No stories found in this section yet.', 'sia-ancf-news'); ?></p></section>
   <?php endif; ?>
