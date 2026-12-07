@@ -72,15 +72,18 @@ function sia_ancf_post_is_noindex(int $post_id): bool {
 }
 
 /**
- * A taxonomy archive is non-empty only when it can expose at least one
- * published, public and indexable post. Parent categories include descendants.
+ * Taxonomy archives need published, public and indexable posts.
+ * Categories require one post and include descendants; tags can opt into a higher threshold.
  */
 function sia_ancf_term_has_indexable_posts(WP_Term $term): bool {
     if (!in_array($term->taxonomy, ['category', 'post_tag'], true)) {
         return false;
     }
+    $minimum = $term->taxonomy === 'post_tag'
+        ? min(100, max(1, (int) apply_filters('sia_ancf_tag_archive_min_indexable_posts', 1, $term)))
+        : 1;
     static $cache = [];
-    $key = $term->taxonomy . ':' . $term->term_id;
+    $key = $term->taxonomy . ':' . $term->term_id . ':' . $minimum;
     if (array_key_exists($key, $cache)) {
         return $cache[$key];
     }
@@ -88,7 +91,7 @@ function sia_ancf_term_has_indexable_posts(WP_Term $term): bool {
         'post_type' => 'post',
         'post_status' => 'publish',
         'has_password' => false,
-        'posts_per_page' => 1,
+        'posts_per_page' => $minimum,
         'fields' => 'ids',
         'no_found_rows' => true,
         'ignore_sticky_posts' => true,
@@ -104,7 +107,7 @@ function sia_ancf_term_has_indexable_posts(WP_Term $term): bool {
             ['relation' => 'OR', ['key' => 'rank_math_robots', 'compare' => 'NOT EXISTS'], ['key' => 'rank_math_robots', 'value' => 'noindex', 'compare' => 'NOT LIKE']],
         ],
     ]);
-    $cache[$key] = !empty($query->posts);
+    $cache[$key] = count(array_unique($query->posts)) >= $minimum;
     return $cache[$key];
 }
 
