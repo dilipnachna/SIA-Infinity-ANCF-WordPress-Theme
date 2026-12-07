@@ -698,6 +698,15 @@ button { cursor: pointer; }
 .sia-footer-grid p { max-width: 420px; color: #94a3b8; font-size: .88rem; }
 .sia-footer-links { list-style: none; margin: 0; padding: 0; display: grid; gap: 7px; }
 .sia-footer-links a { color: #cbd5e1; text-decoration: none; font-size: .87rem; }
+.sia-footer-links--icons { display: flex; flex-wrap: wrap; gap: 8px; }
+.sia-footer-links--icons a {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 44px; min-height: 44px; padding: 0 10px;
+  border: 1px solid #64748b; border-radius: 999px; color: #e2e8f0;
+}
+.sia-footer-links--icons a:hover { background: #334155; color: #fff; border-color: #cbd5e1; }
+.sia-footer-links--icons a:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.sia-footer-links--icons svg { display: block; flex: none; }
 .sia-footer-bottom {
   display: flex;
   justify-content: space-between;
