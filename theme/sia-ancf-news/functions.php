@@ -219,7 +219,15 @@ function sia_ancf_news_post_category(int $post_id): ?WP_Term {
 
 function sia_ancf_news_post_meta(int $post_id, bool $show_author = true): string {
     $parts = [];
-    $parts[] = esc_html(get_the_date('', $post_id));
+    // Home and other non-archive cards show the last update, like archive cards do by default.
+    $published = get_post_datetime($post_id, 'date', 'gmt');
+    $modified = get_post_datetime($post_id, 'modified', 'gmt');
+    $updated = $published && $modified && $modified > $published;
+    $when = $updated ? $modified : $published;
+    if ($when) {
+        $label = wp_date(get_option('date_format'), $when->getTimestamp());
+        $parts[] = '<time datetime="' . esc_attr($when->format(DATE_W3C)) . '" data-date-type="' . ($updated ? 'updated' : 'published') . '">' . esc_html($label) . '</time>';
+    }
 
     if ($show_author) {
         $author_id = (int) get_post_field('post_author', $post_id);
