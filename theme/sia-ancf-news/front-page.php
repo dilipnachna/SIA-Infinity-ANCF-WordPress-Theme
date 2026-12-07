@@ -110,6 +110,8 @@ if ($generic_mode) {
 ?>
 
 <div class="sia-shell sia-homepage">
+  <?php do_action('sia_ancf_home_before_hero'); ?>
+
   <?php if ($hero_ids) : ?>
     <section class="sia-home-hero" aria-labelledby="sia-home-hero-title">
       <div class="sia-section-heading sia-home-hero__heading">
