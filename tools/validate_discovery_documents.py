@@ -18,7 +18,7 @@ assert "sia_ancf_discovery_external_seo_present()" in code
 assert 'Sitemap: ' in code and 'sia_ancf_discovery_sitemap_url()' in code
 assert "sia_ancf_discovery_external_seo_present()" in code
 assert "add_action('parse_request'" in code
-assert "in_array($filename, ['llms.txt', 'llms-full.txt'], true)" in code
+assert "in_array($relative, ['llms.txt', 'llms-full.txt'], true)" in code
 assert "get_option('blog_public')" in code
 assert "'post_status'         => 'publish'" in code
 assert "'has_password'       => false" in code
@@ -42,4 +42,15 @@ assert "'paged'              => $page_number" in code
 assert "count($posts) === $batch_size" in code
 assert "count($latest) >= 8" not in code
 assert "Version: " + (root / 'THEME_VERSION').read_text(encoding='utf8').strip() in version
-print('PASS: robots.txt and llms.txt virtual endpoints, public-only links, sitemap, privacy and SEO-provider safety')
+assert "get_theme_mod('sia_ancf_ai_discovery_enabled', true)" in code
+assert "add_control('sia_ancf_ai_discovery_enabled'" in code
+assert 'sia_ancf_discovery_resolve_markdown' in code
+assert 'rel="alternate" type="text/markdown"' in code
+assert 'rel="describedby"' in code
+assert "sia_ancf_discovery_response_headers(404, 'text/plain')" in code
+assert "sia_ancf_discovery_response_headers(200, 'text/markdown')" in code
+assert "header('X-Robots-Tag: noindex, follow')" in code
+assert 'url_to_postid' in code
+assert 'rel="canonical"' in code
+assert 'file_put_contents' not in code and 'wp_schedule_event' not in code
+print('PASS: virtual AI Markdown, llms and robots, toggle, public-only sources and canonical links')
