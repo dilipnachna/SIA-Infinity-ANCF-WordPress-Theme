@@ -40,6 +40,20 @@ root category and child category, plus the site's published editorial pages.
 The optional /llms-full.txt contains their complete public article text in
 Markdown form, assembled in bounded batches without manually editing files.
 No cron, disk writes or manual edits are needed when articles are published.
+The theme also serves an individual, current Markdown representation at
+`/article-slug.md` (including nested page paths), advertised in the HTML with
+`rel="alternate"` and in `llms.txt`. Each document links to its canonical HTML
+source. It includes the saved article body, author and publication/update dates;
+dynamic or private shortcodes are not executed.
+
+**Appearance → Customize → AI discovery → Enable AI discovery documents**
+controls all three virtual output types. Switching it off removes the advertised
+links and returns HTTP 404 for these endpoints. Unpublishing/deleting a post or
+changing its permalink removes the old generated representation automatically.
+The module never creates persistent Markdown files or a cron job. Theme removal
+removes its virtual routes; WordPress/CDN caches and pre-existing static files
+are separate and must be purged if present. Original HTML, canonical, sitemaps
+and robots.txt remain unchanged. [Implementation and rollback notes](docs/AI-DISCOVERY.md).
 robots.txt respects Settings > Reading > Discourage search engines.
 A dedicated SEO plugin's robots rules take priority when one is active.
 
@@ -52,7 +66,7 @@ AI-discovery directory, not a guarantee of indexing, citation or AI training.
 
 ## Source and status
 
-- Theme: **v0.5.0-rc.19** (release candidate — verify on staging before production)
+- Theme: **v0.5.0-rc.20** (release candidate — verify on staging before production)
 - WordPress / PHP: **PHP 8.1+**
 - Theme source: [theme/sia-ancf-news/](theme/sia-ancf-news/)
 - Older standalone components: [plugins/](plugins/) (historical; not required to activate this theme)
