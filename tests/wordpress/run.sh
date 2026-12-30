@@ -35,13 +35,12 @@ docker exec sia-ancf-ci-wp php /qa-scripts/install.php
 docker exec sia-ancf-ci-wp php /qa-scripts/fixture.php > "$qa_dir/fixture.json"
 python3 -m json.tool "$qa_dir/fixture.json" >/dev/null
 python3 "$qa_dir/http_assertions.py" generic
-python3 "$qa_dir/related_assertions.py"
-
 for mode in seed update unpublish disable; do
     docker exec sia-ancf-ci-wp php /qa-scripts/ai_discovery_config.php "$mode"
     python3 "$qa_dir/ai_discovery_assertions.py" "$mode"
 done
 docker exec sia-ancf-ci-wp php /qa-scripts/ai_discovery_config.php cleanup
+python3 "$qa_dir/related_assertions.py"
 
 docker exec sia-ancf-ci-wp php /qa-scripts/config.php categories
 python3 "$qa_dir/http_assertions.py" categories
