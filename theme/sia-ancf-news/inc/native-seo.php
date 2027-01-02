@@ -277,6 +277,30 @@ add_action('customize_register', static function (WP_Customize_Manager $manager)
     ]);
 });
 
+// Legacy SEO title templates can bypass document_title_parts. Remove only an
+// exact trailing site-brand suffix when rendering a single post's HTML title.
+// Other sites opt into this policy with their Short site name setting.
+function sia_ancf_strip_post_brand_suffix(string $title): string {
+    $brand = sia_ancf_short_brand_name();
+    if ($brand === '') {
+        return $title;
+    }
+    $brands = array_unique([$brand, trim((string) get_bloginfo('name'))]);
+    $separators = array_unique(['|', '-', '–', '—', ':', '·', trim((string) get_option('sia_seo_title_separator', '–'))]);
+    $separators = array_filter($separators, static fn($value) => $value !== '');
+    $pattern = implode('|', array_map(static fn($value) => preg_quote($value, '/'), $separators));
+    foreach ($brands as $name) {
+        if ($name === '') {
+            continue;
+        }
+        $short = preg_replace('/\s*(?:' . $pattern . ')\s*' . preg_quote($name, '/') . '\s*$/iu', '', $title);
+        if (is_string($short) && trim($short) !== '' && $short !== $title) {
+            return trim($short);
+        }
+    }
+    return $title;
+}
+
 // Scope the title policy to the HTML title, preserving custom and social titles.
 function sia_ancf_short_document_title_parts(array $parts): array {
     $brand = sia_ancf_short_brand_name();
@@ -318,6 +342,9 @@ add_filter('pre_get_document_title', static function ($title) {
             if (is_string($template) && $template !== '') {
                 $resolved = sia_ancf_seo_template($template, $post);
                 if ($resolved !== '') {
+                    if (is_singular('post') && has_filter('document_title_parts', 'sia_ancf_short_document_title_parts') !== false) {
+                        return sia_ancf_strip_post_brand_suffix($resolved);
+                    }
                     return $resolved;
                 }
             }
